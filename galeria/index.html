@@ -177,6 +177,20 @@
   .lightbox button{position:absolute;top:14px;right:14px;background:#f1e6cf;color:var(--ink);border-radius:999px;padding:10px 20px;font-weight:600;font-size:20px;display:flex;gap:8px;align-items:center}
   .lightbox button svg{width:22px;height:22px}
 
+  /* Níveis */
+  .lv-title{font-size:30px;text-align:center;margin:4px 0 14px}
+  .levels{display:grid;gap:12px}
+  .lv-loading{text-align:center;color:var(--ink-soft);font-style:italic;padding:12px}
+  .lv{display:flex;align-items:center;gap:16px;width:100%;min-height:76px;padding:12px 18px;text-align:left;background:var(--marble);border:2px solid var(--sepia);border-radius:12px;transition:background .2s ease}
+  .lv:hover{background:#fffaf0}
+  .lv .dots{flex:none;display:flex;gap:4px}
+  .lv .dots i{width:12px;height:28px;border-radius:3px;background:var(--parchment-2);border:1px solid var(--sepia)}
+  .lv .dots i.on{background:var(--sea);border-color:var(--sea)}
+  .lv b{display:block;font-family:'Cormorant Garamond',serif;font-size:27px;line-height:1.1}
+  .lv small{display:block;font-size:16px;color:var(--ink-soft);line-height:1.35}
+  .level-tag{display:inline-block;background:var(--sea-soft);color:var(--sea);border:1px solid var(--sea);border-radius:999px;padding:2px 14px;font-size:16px;font-weight:600;margin-bottom:8px}
+  .q-kind{display:inline-block;margin-left:8px;color:var(--sea)}
+
   .error{text-align:center}
   .error p{margin:12px 0 20px}
   .credit{margin-top:28px;text-align:center;font-size:14px;color:var(--ink-soft)}
@@ -228,11 +242,12 @@
       <div class="ornament">&#10022;</div>
       <div class="card">
         <div class="how">
-          <div><svg><use href="#i-frame"/></svg><span>Você vai ver <b>10 obras de arte</b> famosas: quadros e esculturas.</span></div>
-          <div><svg><use href="#i-hand"/></svg><span>Para cada obra, <b>3 perguntas</b>: o nome, quem fez e o estilo. É só tocar na resposta.</span></div>
-          <div><svg><use href="#i-trophy"/></svg><span>Cada acerto vale <b>10 pontos</b>. No final você vê o seu placar.</span></div>
+          <div><svg><use href="#i-frame"/></svg><span>Você vai ver <b>10 obras de arte</b>: quadros e esculturas.</span></div>
+          <div><svg><use href="#i-hand"/></svg><span>Para cada obra, algumas perguntas. É só tocar na resposta.</span></div>
+          <div><svg><use href="#i-trophy"/></svg><span>Cada acerto soma pontos. No final você vê o seu placar.</span></div>
         </div>
-        <button class="btn btn-primary" id="btn-start" disabled>Carregando obras…</button>
+        <h2 class="lv-title">Escolha o nível</h2>
+        <div class="levels" id="levels"><div class="lv-loading">Carregando obras…</div></div>
       </div>
     </div>
   </section>
@@ -240,7 +255,8 @@
   <!-- Jogo -->
   <section id="s-game" class="screen">
     <div class="topbar">
-      <div class="progress-label">Obra <b id="g-n">1</b> de <span id="g-total">10</span></div>
+      <button class="speak" id="btn-home" aria-label="Voltar ao início" title="Voltar ao início"><svg><use href="#i-close"/></svg></button>
+      <div class="progress-label" style="margin-right:auto">Obra <b id="g-n">1</b> de <span id="g-total">10</span></div>
       <div class="score-pill" aria-live="polite"><svg><use href="#i-star"/></svg><span id="g-score">0</span> pontos</div>
     </div>
     <div class="bar"><i id="g-bar"></i></div>
@@ -284,6 +300,7 @@
   <section id="s-final" class="screen">
     <div class="card final">
       <div class="q-step" style="margin-bottom:8px">Placar final</div>
+      <div class="level-tag" id="r-level"></div>
       <svg class="laurel" viewBox="0 0 150 110" aria-hidden="true">
         <g fill="currentColor" opacity=".9">
           <path d="M40 98 C18 80 12 52 22 22" fill="none" stroke="currentColor" stroke-width="3"/>
@@ -303,6 +320,7 @@
       <ul class="recap" id="r-recap"></ul>
       <div class="actions">
         <button class="btn btn-primary" id="btn-again">Jogar de novo</button>
+        <button class="btn btn-ghost" id="btn-levels">Trocar de nível</button>
       </div>
     </div>
   </section>
@@ -328,17 +346,33 @@
   const SUPABASE_URL = 'https://eccdbouiwbcmcuhddtsw.supabase.co';
   const SUPABASE_KEY = 'sb_publishable_kuBT8g_xkeW4i6PLNRjP_w_1E_Znj0E';
   const WORKS_PER_ROUND = 10;
-  const POINTS = 10;
+
+  const LEVELS = [
+    { id: 1, nome: 'Iniciante', desc: 'Obras muito famosas. Nome e autor, 3 opções.', opts: 3, pts: 10, maxNivel: 1 },
+    { id: 2, nome: 'Básico', desc: 'Nome, autor e estilo, 3 opções.', opts: 3, pts: 10, maxNivel: 2 },
+    { id: 3, nome: 'Intermediário', desc: 'Autor, estilo e século, 4 opções parecidas.', opts: 4, pts: 15, maxNivel: 3 },
+    { id: 4, nome: 'Avançado', desc: 'Autor, detalhes da obra e reflexão sobre o sentido dela.', opts: 4, pts: 20, maxNivel: 3 }
+  ];
+
+  // Ordem aproximada dos estilos no tempo, para escolher opções erradas parecidas
+  const ERAS = ['Arte egípcia antiga','Arte grega antiga','Arte romana antiga','Renascimento','Renascimento nórdico','Barroco','Rococó','Neoclassicismo','Romantismo','Academicismo','Realismo','Ukiyo-e (gravura japonesa)','Impressionismo','Pós-Impressionismo','Pontilhismo','Expressionismo','Art Nouveau','Escultura moderna'];
+  const eraOf = s => { const i = ERAS.indexOf(s); return i < 0 ? 9 : i; };
 
   const $ = id => document.getElementById(id);
   let allWorks = [];
+  let level = LEVELS[1];
   let round = [];
   let wi = 0, qi = 0, score = 0, hits = 0;
   let current = null;
+  let token = 0;
   const imgCache = new Map();
 
   const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   const uniq = a => [...new Set(a)];
+
+  const ROMAN = [[1000,'M'],[900,'CM'],[500,'D'],[400,'CD'],[100,'C'],[90,'XC'],[50,'L'],[40,'XL'],[10,'X'],[9,'IX'],[5,'V'],[4,'IV'],[1,'I']];
+  const roman = n => ROMAN.reduce((s, [v, r]) => { while (n >= v) { s += r; n -= v; } return s; }, '');
+  const seculoTxt = n => n > 0 ? `Século ${roman(n)}` : `Século ${roman(-n)} a.C.`;
 
   function show(id){
     document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id));
@@ -353,7 +387,7 @@
     return r.json();
   }
 
-  // Busca a imagem principal do artigo da Wikipédia (fotos do Wikimedia Commons)
+  // Imagem principal do artigo da Wikipédia (fotos do Wikimedia Commons)
   function imageFor(w){
     if (w.imagem_url) return Promise.resolve(w.imagem_url);
     if (imgCache.has(w.id)) return imgCache.get(w.id);
@@ -361,36 +395,78 @@
     const title = rest.join(':');
     const url = `https://${lang}.wikipedia.org/w/api.php?action=query&format=json&origin=*&redirects=1&prop=pageimages&piprop=thumbnail&pithumbsize=960&titles=${encodeURIComponent(title)}`;
     const p = fetch(url).then(r => r.json()).then(d => {
-      const pages = d?.query?.pages || {};
-      const pg = Object.values(pages)[0];
+      const pg = Object.values(d?.query?.pages || {})[0];
       return pg?.thumbnail?.source || null;
     }).catch(() => null);
     imgCache.set(w.id, p);
     return p;
   }
-
   function preload(w){ imageFor(w).then(src => { if (src) { const i = new Image(); i.src = src; } }); }
 
-  function buildQuestions(w){
-    const others = allWorks.filter(o => o.id !== w.id);
-    const pick = (correct, pool) => shuffle([correct, ...shuffle(uniq(pool).filter(v => v !== correct)).slice(0, 2)]);
-    const sameType = others.filter(o => o.tipo === w.tipo).map(o => o.titulo);
-    return [
-      { label: w.tipo === 'escultura' ? 'Qual é o nome desta escultura?' : 'Qual é o nome deste quadro?',
-        answer: w.titulo, options: pick(w.titulo, sameType),
-        ok: `Isso mesmo! É "${w.titulo}".`, bad: `Quase! O nome é "${w.titulo}".` },
-      { label: w.tipo === 'escultura' ? 'Quem esculpiu esta obra?' : 'Quem pintou este quadro?',
-        answer: w.autor, options: pick(w.autor, others.map(o => o.autor)),
-        ok: `Muito bem! Foi ${w.autor}.`, bad: `Não foi dessa vez. Quem fez foi ${w.autor}.` },
-      { label: 'A qual estilo esta obra pertence?',
-        answer: w.estilo, options: pick(w.estilo, others.map(o => o.estilo)),
-        ok: `Acertou! O estilo é ${w.estilo}.`, bad: `Quase! O estilo é ${w.estilo}.` }
-    ];
+  // Opções erradas aleatórias
+  function pickRandom(correct, pool, n){
+    return shuffle([correct, ...shuffle(uniq(pool).filter(v => v && v !== correct)).slice(0, n - 1)]);
+  }
+  // Opções erradas parecidas: do mesmo período ou de períodos vizinhos
+  function pickNear(correct, w, others, field, n){
+    const seen = new Set([correct]);
+    const ranked = shuffle(others)
+      .map(o => ({ v: o[field], d: Math.abs(eraOf(o.estilo) - eraOf(w.estilo)) + Math.random() * 1.5 }))
+      .sort((a, b) => a.d - b.d);
+    const wrong = [];
+    for (const r of ranked) { if (!seen.has(r.v)) { seen.add(r.v); wrong.push(r.v); } if (wrong.length === n - 1) break; }
+    return shuffle([correct, ...wrong]);
+  }
+  function pickSeculo(n, count){
+    const near = shuffle([-3,-2,-1,1,2,3].map(d => n + d).filter(x => x !== 0 && x <= 21)).sort((a, b) => Math.abs(a - n) - Math.abs(b - n));
+    return shuffle([n, ...near.slice(0, count - 1)]).map(seculoTxt);
+  }
+
+  function buildQuestions(w, pool){
+    const others = pool.filter(o => o.id !== w.id);
+    const n = level.opts;
+    const esc = w.tipo === 'escultura';
+    const qNome = () => ({ kind: 'Nome', label: esc ? 'Qual é o nome desta escultura?' : 'Qual é o nome deste quadro?', answer: w.titulo,
+      options: pickRandom(w.titulo, others.filter(o => o.tipo === w.tipo).map(o => o.titulo), n),
+      ok: `Isso mesmo! É "${w.titulo}".`, bad: `Quase! O nome é "${w.titulo}".` });
+    const qAutor = near => ({ kind: 'Autor', label: esc ? 'Quem esculpiu esta obra?' : 'Quem pintou este quadro?', answer: w.autor,
+      options: near ? pickNear(w.autor, w, others, 'autor', n) : pickRandom(w.autor, others.map(o => o.autor), n),
+      ok: `Muito bem! Foi ${w.autor}.`, bad: `Não foi dessa vez. Quem fez foi ${w.autor}.` });
+    const qEstilo = near => ({ kind: 'Estilo', label: 'A qual estilo esta obra pertence?', answer: w.estilo,
+      options: near ? pickNear(w.estilo, w, others, 'estilo', n) : pickRandom(w.estilo, others.map(o => o.estilo), n),
+      ok: `Acertou! O estilo é ${w.estilo}.`, bad: `Quase! O estilo é ${w.estilo}.` });
+    const qSeculo = () => { const s = seculoTxt(w.seculo); return { kind: 'Época', label: 'Em que século esta obra foi feita?', answer: s,
+      options: pickSeculo(w.seculo, n), ok: `Isso! ${s} (${w.ano}).`, bad: `Quase! É do ${s} (${w.ano}).` }; };
+    const qCustom = p => ({ kind: p.tipo === 'reflexao' ? 'Reflexão' : 'Detalhe', label: p.pergunta, answer: p.correta,
+      options: shuffle([p.correta, ...shuffle(p.erradas).slice(0, n - 1)]),
+      ok: `Exato! ${p.correta}.`, bad: `A resposta é: ${p.correta}.` });
+
+    switch (level.id) {
+      case 1: return [qNome(), qAutor(false)];
+      case 2: return [qNome(), qAutor(false), qEstilo(false)];
+      case 3: return [qAutor(true), qEstilo(true), w.seculo != null ? qSeculo() : qNome()];
+      default: {
+        const det = (w.perguntas || []).find(p => p.tipo === 'detalhe');
+        const ref = (w.perguntas || []).find(p => p.tipo === 'reflexao');
+        return [det ? qCustom(det) : qNome(), qAutor(true), ref ? qCustom(ref) : qEstilo(true)];
+      }
+    }
+  }
+
+  function renderLevels(){
+    $('levels').innerHTML = LEVELS.map(l => `
+      <button class="lv" data-lv="${l.id}">
+        <span class="dots">${[1,2,3,4].map(i => `<i class="${i <= l.id ? 'on' : ''}"></i>`).join('')}</span>
+        <span><b>${l.nome}</b><small>${l.desc} ${l.pts} pontos por acerto.</small></span>
+      </button>`).join('');
+    $('levels').querySelectorAll('.lv').forEach(b => b.onclick = () => { level = LEVELS[+b.dataset.lv - 1]; startRound(); });
   }
 
   function startRound(){
-    round = shuffle(allWorks).slice(0, WORKS_PER_ROUND).map(w => ({ work: w, questions: buildQuestions(w), right: 0 }));
+    const pool = allWorks.filter(w => w.nivel <= level.maxNivel && (level.id < 4 || (w.perguntas || []).length));
+    round = shuffle(pool).slice(0, WORKS_PER_ROUND).map(w => ({ work: w, questions: buildQuestions(w, allWorks.filter(o => o.nivel <= Math.max(level.maxNivel, 2))), right: 0 }));
     wi = 0; score = 0; hits = 0;
+    $('g-bar').style.transition = 'none'; $('g-bar').style.width = '0'; void $('g-bar').offsetWidth; $('g-bar').style.transition = '';
     $('g-total').textContent = round.length;
     $('g-score').textContent = '0';
     show('s-game');
@@ -409,21 +485,22 @@
     $('g-zoomhint').hidden = true;
     showQuestion();
     if (round[wi + 1]) preload(round[wi + 1].work);
-    const myIndex = wi;
+    const myIndex = ++token;
     const src = await imageFor(current.work);
-    if (myIndex !== wi) return;
+    if (myIndex !== token) return;
     if (!src) { box.innerHTML = '<div class="noimg">Imagem indisponível no momento</div>'; return; }
     const img = new Image();
     img.alt = 'Obra de arte da pergunta';
-    img.onload = () => { if (myIndex === wi) { box.innerHTML = ''; box.appendChild(img); $('g-zoomhint').hidden = false; } };
-    img.onerror = () => { if (myIndex === wi) box.innerHTML = '<div class="noimg">Imagem indisponível no momento</div>'; };
+    img.onload = () => { if (myIndex === token) { box.innerHTML = ''; box.appendChild(img); $('g-zoomhint').hidden = false; } };
+    img.onerror = () => { if (myIndex === token) box.innerHTML = '<div class="noimg">Imagem indisponível no momento</div>'; };
     img.onclick = () => openZoom(img.src);
     img.src = src;
   }
 
   function showQuestion(){
     const q = current.questions[qi];
-    $('q-step').textContent = `Pergunta ${qi + 1} de 3`;
+    $('q-step').innerHTML = `Pergunta ${qi + 1} de ${current.questions.length}<span class="q-kind"></span>`;
+    $('q-step').querySelector('.q-kind').textContent = '· ' + q.kind;
     $('q-text').textContent = q.label;
     const fb = $('q-feedback'); fb.className = 'feedback'; fb.innerHTML = '';
     $('q-next').classList.remove('on');
@@ -431,7 +508,7 @@
     q.options.forEach((opt, i) => {
       const b = document.createElement('button');
       b.className = 'opt';
-      b.innerHTML = `<span class="letter">${'ABC'[i]}</span><span class="txt"></span>`;
+      b.innerHTML = `<span class="letter">${'ABCD'[i]}</span><span class="txt"></span>`;
       b.querySelector('.txt').textContent = opt;
       b.onclick = () => answer(b, opt);
       box.appendChild(b);
@@ -448,18 +525,19 @@
       else if (b === btn) { b.classList.add('wrong'); b.insertAdjacentHTML('beforeend', '<svg class="mark" style="color:var(--bad)"><use href="#i-x"/></svg>'); }
       else b.classList.add('dim');
     });
-    if (correct) { score += POINTS; hits++; current.right++; $('g-score').textContent = score; }
+    if (correct) { score += level.pts; hits++; current.right++; $('g-score').textContent = score; }
     const fb = $('q-feedback');
     fb.className = 'feedback on ' + (correct ? 'ok' : 'bad');
     fb.innerHTML = `<svg><use href="#${correct ? 'i-check' : 'i-x'}"/></svg><span></span>`;
-    fb.querySelector('span').textContent = correct ? q.ok : q.bad;
-    $('btn-next').textContent = qi < 2 ? 'Próxima pergunta' : 'Conhecer a obra';
+    fb.querySelector('span').textContent = (correct ? q.ok : q.bad).replace(/\.\.$/, '.');
+    const last = qi === current.questions.length - 1;
+    $('btn-next').textContent = last ? 'Conhecer a obra' : 'Próxima pergunta';
     $('q-next').classList.add('on');
     setTimeout(() => $('q-next').scrollIntoView({behavior:'smooth', block:'nearest'}), 100);
   }
 
   function next(){
-    if (qi < 2) { qi++; showQuestion(); return; }
+    if (qi < current.questions.length - 1) { qi++; showQuestion(); return; }
     showFact();
   }
 
@@ -473,7 +551,7 @@
     $('f-year').textContent = w.ano || '—';
     $('f-where').textContent = w.museu || '—';
     $('f-curio').textContent = w.curiosidade;
-    $('f-stars').innerHTML = [0,1,2].map(i => `<svg style="color:var(--gold)"><use href="#${i < current.right ? 'i-star' : 'i-star-o'}"/></svg>`).join('');
+    $('f-stars').innerHTML = current.questions.map((_, i) => `<svg style="color:var(--gold)"><use href="#${i < current.right ? 'i-star' : 'i-star-o'}"/></svg>`).join('');
     $('btn-next-work').textContent = wi < round.length - 1 ? 'Próxima obra' : 'Ver meu placar';
     $('g-bar').style.width = ((wi + 1) / round.length * 100) + '%';
     $('g-fact').scrollIntoView({behavior:'smooth', block:'start'});
@@ -485,7 +563,7 @@
   }
 
   function showFinal(){
-    const total = round.length * 3;
+    const total = round.reduce((s, r) => s + r.questions.length, 0);
     const pct = hits / total;
     const stars = pct >= .9 ? 5 : pct >= .7 ? 4 : pct >= .5 ? 3 : pct >= .3 ? 2 : 1;
     const msgs = {
@@ -495,17 +573,20 @@
       2: 'Bom passeio! Cada rodada ensina mais.',
       1: 'Que bom ter visitado a galeria! Vamos de novo?'
     };
+    $('r-level').textContent = 'Nível ' + level.nome;
     $('r-score').textContent = score;
     $('r-stars').innerHTML = [1,2,3,4,5].map(i => `<svg style="color:var(--gold)"><use href="#${i <= stars ? 'i-star' : 'i-star-o'}"/></svg>`).join('');
-    $('r-msg').textContent = msgs[stars];
-    $('r-hits').textContent = `Você acertou ${hits} de ${total} perguntas (máximo de ${total * POINTS} pontos).`;
+    let msg = msgs[stars];
+    if (stars === 5 && level.id < 4) msg += ` Que tal o nível ${LEVELS[level.id].nome}?`;
+    $('r-msg').textContent = msg;
+    $('r-hits').textContent = `Você acertou ${hits} de ${total} perguntas (máximo de ${total * level.pts} pontos).`;
     const ul = $('r-recap'); ul.innerHTML = '';
     round.forEach(r => {
       const li = document.createElement('li');
       li.innerHTML = `<img alt=""><div class="t"><span class="n"></span><small></small></div><div class="s"></div>`;
       li.querySelector('.n').textContent = r.work.titulo;
       li.querySelector('small').textContent = r.work.autor;
-      li.querySelector('.s').textContent = `${r.right} de 3`;
+      li.querySelector('.s').textContent = `${r.right} de ${r.questions.length}`;
       imageFor(r.work).then(src => { if (src) li.querySelector('img').src = src; });
       ul.appendChild(li);
     });
@@ -515,7 +596,7 @@
   function speak(){
     if (!('speechSynthesis' in window)) return;
     const q = current.questions[qi];
-    const text = `${q.label} ${q.options.map((o, i) => `${'ABC'[i]}: ${o}.`).join(' ')}`;
+    const text = `${q.label} ${q.options.map((o, i) => `${'ABCD'[i]}: ${o}.`).join(' ')}`;
     speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text);
     u.lang = 'pt-BR'; u.rate = .9;
@@ -527,10 +608,11 @@
   function openZoom(src){ $('lightbox-img').src = src; $('lightbox').classList.add('on'); }
   function closeZoom(){ $('lightbox').classList.remove('on'); }
 
-  $('btn-start').onclick = startRound;
   $('btn-next').onclick = next;
   $('btn-next-work').onclick = nextWork;
   $('btn-again').onclick = startRound;
+  $('btn-levels').onclick = () => show('s-home');
+  $('btn-home').onclick = () => { if ('speechSynthesis' in window) speechSynthesis.cancel(); show('s-home'); };
   $('btn-speak').onclick = speak;
   $('btn-close').onclick = closeZoom;
   $('lightbox').onclick = e => { if (e.target.id === 'lightbox') closeZoom(); };
@@ -539,7 +621,7 @@
   loadWorks().then(data => {
     allWorks = data;
     if (allWorks.length < 3) throw new Error('poucas obras');
-    const b = $('btn-start'); b.disabled = false; b.textContent = 'Começar a visita';
+    renderLevels();
     shuffle(allWorks).slice(0, 3).forEach(preload);
   }).catch(err => { console.error(err); show('s-error'); });
 })();

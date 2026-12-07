@@ -111,6 +111,7 @@
   .frame .loading,.frame .noimg{color:#e9dcbd;padding:40px 20px;text-align:center;font-style:italic}
   .zoom-hint{position:absolute;right:22px;bottom:22px;background:rgba(43,36,28,.75);color:#f6eedb;border-radius:999px;padding:4px 12px;font-size:15px;display:flex;gap:6px;align-items:center;pointer-events:none}
   .zoom-hint svg{width:16px;height:16px}
+  .zoom-hint[hidden],.speak[hidden]{display:none}
 
   .q-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:16px}
   .q-step{font-size:16px;text-transform:uppercase;letter-spacing:.12em;color:var(--sepia);font-weight:600}
@@ -191,6 +192,10 @@
   .level-tag{display:inline-block;background:var(--sea-soft);color:var(--sea);border:1px solid var(--sea);border-radius:999px;padding:2px 14px;font-size:16px;font-weight:600;margin-bottom:8px}
   .q-kind{display:inline-block;margin-left:8px;color:var(--sea)}
 
+  .feedback b{display:block;font-weight:600}
+  .feedback .why{margin-top:6px;font-size:18px;line-height:1.45;color:var(--ink)}
+  .feedback .why-label{font-weight:600;color:var(--sea)}
+  .feedback{align-items:flex-start}
   .error{text-align:center}
   .error p{margin:12px 0 20px}
   .credit{margin-top:28px;text-align:center;font-size:14px;color:var(--ink-soft)}
@@ -350,8 +355,8 @@
   const LEVELS = [
     { id: 1, nome: 'Iniciante', desc: 'Obras muito famosas. Nome e autor, 3 opções.', opts: 3, pts: 10, maxNivel: 1 },
     { id: 2, nome: 'Básico', desc: 'Nome, autor e estilo, 3 opções.', opts: 3, pts: 10, maxNivel: 2 },
-    { id: 3, nome: 'Intermediário', desc: 'Autor, estilo e século, 4 opções parecidas.', opts: 4, pts: 15, maxNivel: 3 },
-    { id: 4, nome: 'Avançado', desc: 'Autor, detalhes da obra e reflexão sobre o sentido dela.', opts: 4, pts: 20, maxNivel: 3 }
+    { id: 3, nome: 'Intermediário', desc: 'Um detalhe da obra, o autor e o estilo ou século, com opções parecidas.', opts: 4, pts: 15, maxNivel: 3 },
+    { id: 4, nome: 'Avançado', desc: 'Fatos e análises da história da arte, e o autor entre nomes da mesma época.', opts: 4, pts: 20, maxNivel: 3 }
   ];
 
   // Ordem aproximada dos estilos no tempo, para escolher opções erradas parecidas
@@ -411,7 +416,7 @@
   function pickNear(correct, w, others, field, n){
     const seen = new Set([correct]);
     const ranked = shuffle(others)
-      .map(o => ({ v: o[field], d: Math.abs(eraOf(o.estilo) - eraOf(w.estilo)) + Math.random() * 1.5 }))
+      .map(o => ({ v: o[field], d: Math.abs(eraOf(o.estilo) - eraOf(w.estilo)) + Math.random() * 0.6 }))
       .sort((a, b) => a.d - b.d);
     const wrong = [];
     for (const r of ranked) { if (!seen.has(r.v)) { seen.add(r.v); wrong.push(r.v); } if (wrong.length === n - 1) break; }
@@ -437,18 +442,23 @@
       ok: `Acertou! O estilo é ${w.estilo}.`, bad: `Quase! O estilo é ${w.estilo}.` });
     const qSeculo = () => { const s = seculoTxt(w.seculo); return { kind: 'Época', label: 'Em que século esta obra foi feita?', answer: s,
       options: pickSeculo(w.seculo, n), ok: `Isso! ${s} (${w.ano}).`, bad: `Quase! É do ${s} (${w.ano}).` }; };
-    const qCustom = p => ({ kind: p.tipo === 'reflexao' ? 'Reflexão' : 'Detalhe', label: p.pergunta, answer: p.correta,
+    const KINDS = { detalhe: 'Detalhe', fato: 'Fato', analise: 'Análise' };
+    const qCustom = p => ({ kind: KINDS[p.tipo] || 'Detalhe', label: p.pergunta, answer: p.correta,
       options: shuffle([p.correta, ...shuffle(p.erradas).slice(0, n - 1)]),
-      ok: `Exato! ${p.correta}.`, bad: `A resposta é: ${p.correta}.` });
+      ok: 'Exato!', bad: `A resposta certa é: ${p.correta}.`, why: p.porque || '' });
+    const custom = t => (w.perguntas || []).find(p => p.tipo === t);
 
     switch (level.id) {
       case 1: return [qNome(), qAutor(false)];
       case 2: return [qNome(), qAutor(false), qEstilo(false)];
-      case 3: return [qAutor(true), qEstilo(true), w.seculo != null ? qSeculo() : qNome()];
+      case 3: {
+        const det = custom('detalhe');
+        const third = (w.seculo != null && Math.random() < .5) ? qSeculo() : qEstilo(true);
+        return [det ? qCustom(det) : qNome(), qAutor(true), third];
+      }
       default: {
-        const det = (w.perguntas || []).find(p => p.tipo === 'detalhe');
-        const ref = (w.perguntas || []).find(p => p.tipo === 'reflexao');
-        return [det ? qCustom(det) : qNome(), qAutor(true), ref ? qCustom(ref) : qEstilo(true)];
+        const fato = custom('fato'), ana = custom('analise');
+        return [fato ? qCustom(fato) : qEstilo(true), qAutor(true), ana ? qCustom(ana) : qSeculo()];
       }
     }
   }
@@ -528,8 +538,11 @@
     if (correct) { score += level.pts; hits++; current.right++; $('g-score').textContent = score; }
     const fb = $('q-feedback');
     fb.className = 'feedback on ' + (correct ? 'ok' : 'bad');
-    fb.innerHTML = `<svg><use href="#${correct ? 'i-check' : 'i-x'}"/></svg><span></span>`;
-    fb.querySelector('span').textContent = (correct ? q.ok : q.bad).replace(/\.\.$/, '.');
+    fb.innerHTML = `<svg><use href="#${correct ? 'i-check' : 'i-x'}"/></svg><div><b></b><p class="why"></p></div>`;
+    fb.querySelector('b').textContent = (correct ? q.ok : q.bad).replace(/\.\.$/, '.');
+    const why = fb.querySelector('.why');
+    if (q.why) why.innerHTML = '<span class="why-label">Por quê?</span> '; else why.remove();
+    if (q.why) why.appendChild(document.createTextNode(q.why));
     const last = qi === current.questions.length - 1;
     $('btn-next').textContent = last ? 'Conhecer a obra' : 'Próxima pergunta';
     $('q-next').classList.add('on');
